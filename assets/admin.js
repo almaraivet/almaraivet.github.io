@@ -110,7 +110,7 @@ function stockPill(p) {
 function productRows(list, extra = "") {
   if (!list.length) return `<p class="muted">لا توجد عناصر.</p>`;
   return `<div class="table-wrap"><table><thead><tr><th>المنتج</th><th>المخزون</th><th>سعر البيع</th><th>الانتهاء</th>${extra}</tr></thead><tbody>${
-    list.map(p => `<tr><td><strong>${esc(p.name)}</strong><br><small class="muted">${esc(p.category)}${p.barcode ? " • " + esc(p.barcode) : ""}</small></td>
+    list.map(p => `<tr><td>${p.imageUrl ? `<img class="thumb" src="${esc(p.imageUrl)}" alt="" loading="lazy">` : ""}<strong>${esc(p.name)}</strong><br><small class="muted">${esc(p.category)}${p.barcode ? " • " + esc(p.barcode) : ""}</small></td>
       <td>${stockPill(p)}<br><small class="muted">حد الطلب: ${p.reorderPoint}</small></td>
       <td>${money(p.priceHalalas)}<br><small class="muted">شراء: ${money(p.costHalalas)}</small></td>
       <td>${p.expiryDate ? esc(p.expiryDate) + `<br><small class="muted">${p.daysToExpiry < 0 ? "منتهٍ منذ " + -p.daysToExpiry + " يوم" : "بعد " + p.daysToExpiry + " يوم"}</small>` : "—"}</td>
@@ -214,6 +214,31 @@ async function startScan() {
   } catch { hint.textContent = "تعذر فتح الكاميرا؛ اسمح بالإذن أو اكتب الباركود يدويًا."; }
 }
 
+
+// Resize/compress a phone photo in-browser: max 1000px, JPEG, target < ~250KB.
+async function compressImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url;
+    });
+    let maxDim = 1000;
+    for (;;) {
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      for (const q of [0.82, 0.7, 0.58, 0.46]) {
+        const data = canvas.toDataURL("image/jpeg", q);
+        if (data.length <= 340000) return data;
+      }
+      if (maxDim <= 400) return canvas.toDataURL("image/jpeg", 0.4);
+      maxDim = Math.round(maxDim * 0.75);
+    }
+  } finally { URL.revokeObjectURL(url); }
+}
 function showProductForm(p) {
   editingId = p ? p.id : null;
   const v = (k, d = "") => p ? (p[k] ?? d) : d;
@@ -237,7 +262,17 @@ function showProductForm(p) {
     <label>مكان الرف<input name="shelf" value="${esc(v("shelf"))}"></label>
     <label>الباركود (اختياري)<input name="barcode" dir="ltr" value="${esc(v("barcode"))}"></label>
     <label>SKU<input name="sku" dir="ltr" value="${esc(v("sku"))}"></label>
-    <label>رابط صورة (اختياري)<input name="imageUrl" dir="ltr" value="${esc(v("imageUrl") || "")}"></label>
+    <div class="img-field">
+      <span class="img-label">صورة المنتج (اختيارية)</span>
+      <img id="imgPreview" class="img-preview" alt="معاينة صورة المنتج" ${v("imageUrl") ? `src="${esc(v("imageUrl"))}"` : "hidden"}>
+      <div class="actions">
+        <label class="btn ghost img-pick">📷 تصوير أو رفع صورة
+          <input type="file" id="imgFile" accept="image/*" hidden></label>
+        <button type="button" class="btn ghost" id="imgRemoveBtn" ${v("imageUrl") ? "" : "hidden"}>إزالة الصورة</button>
+      </div>
+      <p class="muted" id="imgHint">صوّر بالهاتف أو اختر من المعرض، وستُضغط الصورة تلقائيًا قبل الحفظ.</p>
+      <label>أو رابط صورة (اختياري)<input name="imageUrl" id="imgUrlInput" dir="ltr" placeholder="https://…" value="${esc(String(v("imageUrl") || "").startsWith("data:") ? "" : (v("imageUrl") || ""))}"></label>
+    </div>
   </div>
   <label>الوصف للعميل<textarea name="description" rows="2">${esc(v("description"))}</textarea></label>
   <label>ملاحظات داخلية<textarea name="notes" rows="2">${esc(v("notes"))}</textarea></label>
@@ -252,6 +287,34 @@ function showProductForm(p) {
   </div></form>`;
   card.scrollIntoView({ behavior: "smooth" });
   $("#cancelFormBtn").addEventListener("click", () => card.hidden = true);
+  // undefined = keep URL field value; string = uploaded data URL; "" = removed
+  let pendingImage = String(v("imageUrl") || "").startsWith("data:") ? v("imageUrl") : undefined;
+  const preview = $("#imgPreview"), removeBtn = $("#imgRemoveBtn"),
+        urlInput = $("#imgUrlInput"), hint = $("#imgHint");
+  const showPreview = src => {
+    if (src) { preview.src = src; preview.hidden = false; removeBtn.hidden = false; }
+    else { preview.removeAttribute("src"); preview.hidden = true; removeBtn.hidden = true; }
+  };
+  $("#imgFile").addEventListener("change", async e => {
+    const file = e.target.files[0]; e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { appError("الملف المختار ليس صورة؛ اختر صورة من الكاميرا أو المعرض"); return; }
+    hint.textContent = "جاري ضغط الصورة…";
+    try {
+      pendingImage = await compressImage(file);
+      urlInput.value = "";
+      showPreview(pendingImage);
+      hint.textContent = `الصورة جاهزة (${Math.round(pendingImage.length * 3 / 4096)}KB تقريبًا) وستظهر للعميل بعد الحفظ ✅`;
+    } catch { appError("تعذر قراءة الصورة؛ جرّب صورة أخرى"); hint.textContent = ""; }
+  });
+  removeBtn.addEventListener("click", () => {
+    pendingImage = ""; urlInput.value = ""; showPreview(null);
+    hint.textContent = "ستُزال الصورة عند الحفظ.";
+  });
+  urlInput.addEventListener("input", () => {
+    pendingImage = undefined;
+    showPreview(urlInput.value.trim() || null);
+  });
   if (p) {
     $("#genBarcodeBtn").addEventListener("click", async () => {
       try { const r = await api(`/api/admin/products/${p.id}/barcode`, { method: "POST", body: {} });
@@ -276,7 +339,8 @@ function showProductForm(p) {
       reorderPoint: Number(f.get("reorderPoint") || 0), reorderQty: Number(f.get("reorderQty") || 0),
       supplierId: f.get("supplierId") ? Number(f.get("supplierId")) : null,
       expiryDate: f.get("expiryDate") || null, batchNo: f.get("batchNo"), shelf: f.get("shelf"),
-      barcode: f.get("barcode") || null, sku: f.get("sku"), imageUrl: f.get("imageUrl") || null,
+      barcode: f.get("barcode") || null, sku: f.get("sku"),
+      imageUrl: pendingImage !== undefined ? (pendingImage || null) : (f.get("imageUrl") || null),
       description: f.get("description"), notes: f.get("notes"),
       featured: !!f.get("featured"), requiresRx: !!f.get("requiresRx"), active: !!f.get("active")
     };
