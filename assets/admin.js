@@ -157,6 +157,20 @@ function renderProducts() {
       <video id="scanVideo" class="scan" hidden playsinline></video>
       <p id="scanHint" class="muted"></p>
     </section>
+    <section class="card">
+      <h3>استيراد المنتجات من Excel</h3>
+      <p class="muted">نزّل القالب، املأه، ثم ارفعه هنا. ستظهر معاينة بالأخطاء قبل تطبيق أي شيء، والخانات الفارغة لا تمسح بيانات موجودة.</p>
+      <div class="actions">
+        <button class="btn ghost" id="templateBtn">⬇ تنزيل قالب Excel</button>
+        <label class="btn img-pick">⬆ رفع ملف Excel
+          <input type="file" id="importFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+        <select id="importMode" style="width:auto">
+          <option value="upsert">تحديث الموجود وإضافة الجديد</option>
+          <option value="newOnly">إضافة الجديد فقط</option>
+        </select>
+      </div>
+      <div id="importPreview"></div>
+    </section>
     <section class="card"><div class="actions" style="justify-content:space-between">
       <h3 style="margin:0">المنتجات (${cache.products.length})</h3>
       <button class="btn" id="newProductBtn">+ منتج جديد</button></div>
@@ -179,6 +193,7 @@ function renderProducts() {
     } catch (err) { appError(err.message); }
   });
   $("#scanBtn").addEventListener("click", startScan);
+  bindImport();
   bindProductButtons();
 }
 function bindProductButtons() {
@@ -504,41 +519,372 @@ function xmlEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ""); }
 function colName(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26;
   s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
-function csvToXlsx(csvText, sheetName) {
-  const rows = parseCsv(csvText);
-  const cols = Math.max(1, ...rows.map(r => r.length));
-  const widths = Array.from({ length: cols }, (_, i) => Math.min(42, Math.max(11,
-    ...rows.map(r => [...String(r[i] ?? "")].length + 2))));
-  const isNum = v => /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v.trim());
-  const body = rows.map((r, ri) => `<row r="${ri + 1}">` + Array.from({ length: cols }, (_, ci) => {
-    const v = String(r[ci] ?? ""), ref = colName(ci) + (ri + 1);
-    if (v === "") return `<c r="${ref}"${ri === 0 ? ' s="1"' : ""}/>`;
-    if (ri > 0 && isNum(v)) return `<c r="${ref}"><v>${v.trim()}</v></c>`;
-    return `<c r="${ref}" t="inlineStr"${ri === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
-  }).join("") + "</row>").join("");
-  const lastRef = colName(cols - 1) + Math.max(1, rows.length);
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+function rowsToXlsx(sheets) {
+  const enc = new TextEncoder();
+  const part = (name, xml) => ({ name, data: enc.encode(xml) });
+  const isNum = v => /^-?(0|[1-9]\d*)(\.\d+)?$/.test(String(v).trim());
+  const sheetXml = rows => {
+    const cols = Math.max(1, ...rows.map(r => r.length));
+    const widths = Array.from({ length: cols }, (_, i) => Math.min(42, Math.max(11,
+      ...rows.map(r => [...String(r[i] ?? "")].length + 2))));
+    const body = rows.map((r, ri) => `<row r="${ri + 1}">` + Array.from({ length: cols }, (_, ci) => {
+      const v = r[ci] ?? "", ref = colName(ci) + (ri + 1);
+      if (v === "") return `<c r="${ref}"${ri === 0 ? ' s="1"' : ""}/>`;
+      if (ri > 0 && typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+      if (ri > 0 && isNum(v)) return `<c r="${ref}"><v>${String(v).trim()}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${ri === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    }).join("") + "</row>").join("");
+    const lastRef = colName(cols - 1) + Math.max(1, rows.length);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
 <cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
 <sheetData>${body}</sheetData><autoFilter ref="A1:${lastRef}"/></worksheet>`;
-  const enc = new TextEncoder();
-  const part = (name, xml) => ({ name, data: enc.encode(xml) });
+  };
+  const overrides = sheets.map((_, i) =>
+    `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  const sheetTags = sheets.map((sh, i) =>
+    `<sheet name="${xmlEsc(String(sh.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  const relTags = sheets.map((_, i) =>
+    `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+    `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`;
   return zipStore([
     part("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
     part("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
     part("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(String(sheetName).slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>`),
     part("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relTags}</Relationships>`),
     part("xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B7A43"/><bgColor rgb="FF1B7A43"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`),
-    part("xl/worksheets/sheet1.xml", sheet)
+    ...sheets.map((sh, i) => part(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.rows)))
   ]);
 }
+function csvToXlsx(csvText, sheetName) {
+  return rowsToXlsx([{ name: sheetName, rows: parseCsv(csvText) }]);
+}
 // XLSX-END
+
+// IMPORT-BEGIN — استيراد منتجات من Excel ‏(.xlsx) محليًا دون مكتبات خارجية
+const IMPORT_COLUMNS = [
+  ["اسم المنتج", "name"], ["التصنيف", "category"], ["الحيوانات", "animals"],
+  ["الوصف", "description"], ["سعر الشراء", "costHalalas"], ["سعر البيع", "priceHalalas"],
+  ["الكمية", "quantity"], ["حد إعادة الطلب", "reorderPoint"], ["الوحدة", "unit"],
+  ["المورد", "supplierName"], ["تاريخ الانتهاء", "expiryDate"], ["رقم التشغيلة", "batchNo"],
+  ["مكان الرف", "shelf"], ["الباركود", "barcode"], ["SKU", "sku"],
+  ["مميز", "featured"], ["يتطلب وصفة", "requiresRx"], ["ظاهر في المتجر", "active"]
+];
+const IMPORT_EXAMPLE = ["منتج مثال — احذف هذا الصف", "مكملات غذائية", "أبقار، أغنام",
+  "وصف قصير يظهر للعميل", 10.5, 15, 20, 5, "عبوة", "اسم المورد", "2027-12-31",
+  "BATCH-1", "رف 1", "", "EXAMPLE-001", "لا", "لا", "نعم"];
+function importTemplateXlsx() {
+  return rowsToXlsx([
+    { name: "المنتجات", rows: [IMPORT_COLUMNS.map(c => c[0]), IMPORT_EXAMPLE] },
+    { name: "شرح", rows: [
+      ["الشرح", "التفاصيل"],
+      ["طريقة الاستخدام", "املأ ورقة «المنتجات» صفًا لكل منتج، واحذف صف المثال، ثم ارفع الملف من صفحة الإدارة."],
+      ["اسم المنتج", "مطلوب في كل صف."],
+      ["التحديث أو الإضافة", "يُطابَق المنتج الموجود بـ SKU أو الباركود أو الاسم؛ إن لم يوجد يُضاف كمنتج جديد."],
+      ["الخانات الفارغة", "اترك الخانة فارغة إن لم ترد تغييرها؛ الفراغ لا يمسح بيانات موجودة."],
+      ["الأسعار", "بالريال السعودي، مثال 15.50. سعر البيع 0 يعني «السعر عند الطلب»."],
+      ["الكمية", "الكمية الحالية المضبوطة في المخزون، وتُسجل حركة مخزون عند تغيّرها."],
+      ["الحيوانات", "اكتبها مفصولة بفواصل: أبقار، أغنام، إبل، خيول، دواجن، قطط، كلاب."],
+      ["تاريخ الانتهاء", "بصيغة YYYY-MM-DD مثال 2027-12-31، أو تاريخ Excel عادي."],
+      ["الباركود وSKU", "اختياريان، لكنهما الأفضل للمطابقة الدقيقة عند التحديث."],
+      ["مميز / يتطلب وصفة / ظاهر في المتجر", "اكتب نعم أو لا."],
+      ["الحد الأقصى", "500 منتج في الملف الواحد."]
+    ] }
+  ]);
+}
+function xmlDecode(s) {
+  return String(s).replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+async function unzipEntries(buffer) {
+  const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 65536; i--)
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("الملف ليس ملف Excel ‏(.xlsx) صالحًا");
+  const count = view.getUint16(eocd + 10, true);
+  let p = view.getUint32(eocd + 16, true);
+  const entries = new Map();
+  for (let n = 0; n < count; n++) {
+    if (view.getUint32(p, true) !== 0x02014b50) break;
+    const method = view.getUint16(p + 10, true);
+    const compSize = view.getUint32(p + 20, true);
+    const nameLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commentLen = view.getUint16(p + 32, true);
+    const localOff = view.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(p + 46, p + 46 + nameLen));
+    const lNameLen = view.getUint16(localOff + 26, true);
+    const lExtraLen = view.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = bytes.slice(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = comp;
+    else if (method === 8) {
+      const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error("طريقة ضغط غير مدعومة داخل ملف Excel");
+    entries.set(name, data);
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+async function parseXlsx(buffer) {
+  const entries = await unzipEntries(buffer);
+  const text = name => entries.has(name) ? new TextDecoder().decode(entries.get(name)) : "";
+  const shared = [];
+  const ssXml = text("xl/sharedStrings.xml");
+  if (ssXml) for (const si of ssXml.match(/<si>[\s\S]*?<\/si>/g) || [])
+    shared.push([...si.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(m => xmlDecode(m[1])).join(""));
+  // pick sheet named «المنتجات» if present, else first sheet
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  const wb = text("xl/workbook.xml"), rels = text("xl/_rels/workbook.xml.rels");
+  const relMap = {};
+  for (const m of rels.matchAll(/<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)) relMap[m[1]] = m[2];
+  const sheets = [...wb.matchAll(/<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g)]
+    .map(m => ({ name: xmlDecode(m[1]), target: relMap[m[2]] || "" }));
+  const chosen = sheets.find(x => x.name === "المنتجات") || sheets[0];
+  if (chosen && chosen.target)
+    sheetPath = chosen.target.startsWith("/") ? chosen.target.slice(1)
+      : chosen.target.startsWith("xl/") ? chosen.target : "xl/" + chosen.target.replace(/^\.\//, "");
+  const sheetXml = text(sheetPath) || text("xl/worksheets/sheet1.xml");
+  if (!sheetXml) throw new Error("لم يُعثر على ورقة بيانات داخل ملف Excel");
+  const colIndex = ref => { let n = 0; for (const ch of ref.match(/^[A-Z]+/)[0])
+    n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+  const rows = [];
+  for (const rowMatch of sheetXml.matchAll(/<row[^>]*?(?:\sr="(\d+)")?[^>]*>([\s\S]*?)<\/row>/g)) {
+    const rowNo = Number(rowMatch[1]) || rows.length + 1;
+    const cells = [];
+    for (const c of rowMatch[2].matchAll(/<c\s+([^>]*?)\/>|<c\s+([^>]*)>([\s\S]*?)<\/c>/g)) {
+      const attrs = c[1] || c[2] || "", inner = c[3] || "";
+      const ref = (attrs.match(/(?:^|\s)r="([A-Z]+\d+)"/) || [])[1];
+      if (!ref) continue;
+      const type = (attrs.match(/(?:^|\s)t="([^"]+)"/) || [])[1] || "";
+      let value = "";
+      if (type === "inlineStr")
+        value = [...inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(m => xmlDecode(m[1])).join("");
+      else {
+        const v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+        if (v !== undefined) {
+          if (type === "s") value = shared[Number(v)] ?? "";
+          else if (type === "b") value = v === "1";
+          else if (type === "str" || type === "e") value = xmlDecode(v);
+          else value = Number(v);
+        }
+      }
+      cells[colIndex(ref)] = value;
+    }
+    rows.push({ rowNumber: rowNo, cells });
+  }
+  return rows;
+}
+function normDigits(v) {
+  return String(v ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/٫/g, ".").replace(/٬/g, ",");
+}
+const ANIMAL_MAP = { "أبقار": "cattle", "ابقار": "cattle", "cattle": "cattle", "أغنام": "sheep",
+  "اغنام": "sheep", "sheep": "sheep", "إبل": "camel", "ابل": "camel", "جمال": "camel", "camel": "camel",
+  "خيول": "horse", "horse": "horse", "دواجن": "poultry", "poultry": "poultry",
+  "قطط": "cat", "cat": "cat", "كلاب": "dog", "dog": "dog" };
+function excelSerialToDate(serial) {
+  const ms = Math.round((serial - 25569) * 86400e3);
+  const d = new Date(ms);
+  return isNaN(d) ? null : d.toISOString().slice(0, 10);
+}
+function sheetToImport(parsedRows) {
+  const nonEmpty = parsedRows.filter(r => r.cells.some(c => String(c ?? "").trim() !== ""));
+  if (!nonEmpty.length) return { headerError: "الملف فارغ؛ املأ ورقة «المنتجات» ثم ارفعها", rows: [], exampleSkipped: 0 };
+  const header = nonEmpty[0].cells.map(c => String(c ?? "").trim());
+  const colFor = {};
+  IMPORT_COLUMNS.forEach(([label, key]) => { const i = header.indexOf(label); if (i >= 0) colFor[key] = i; });
+  if (colFor.name === undefined)
+    return { headerError: "لم يُعثر على عمود «اسم المنتج»؛ استخدم قالب Excel الجاهز دون تغيير أسماء الأعمدة", rows: [], exampleSkipped: 0 };
+  const rows = []; let exampleSkipped = 0;
+  for (const r of nonEmpty.slice(1)) {
+    const get = key => colFor[key] === undefined ? "" : (r.cells[colFor[key]] ?? "");
+    if (String(get("sku")).trim() === "EXAMPLE-001") { exampleSkipped++; continue; }
+    const fields = {}, errors = [];
+    const putText = (key, label, max) => {
+      const v = String(get(key) ?? "").trim();
+      if (!v) return;
+      if (v.length > max) errors.push(`${label}: النص طويل جدًا`);
+      else fields[key] = v;
+    };
+    putText("name", "اسم المنتج", 200);
+    if (!fields.name) errors.push("اسم المنتج مطلوب");
+    putText("category", "التصنيف", 120); putText("description", "الوصف", 1000);
+    putText("unit", "الوحدة", 40); putText("supplierName", "المورد", 160);
+    putText("batchNo", "رقم التشغيلة", 80); putText("shelf", "مكان الرف", 80);
+    // barcode/SKU may arrive as numbers; keep them as plain text without exponent
+    for (const [key, label] of [["barcode", "الباركود"], ["sku", "SKU"]]) {
+      const raw = get(key);
+      const v = typeof raw === "number" ? String(Math.trunc(raw)) : String(raw ?? "").trim();
+      if (v) { if (v.length > 64) errors.push(`${label}: طويل جدًا`); else fields[key] = v; }
+    }
+    const animalsRaw = String(get("animals") ?? "").trim();
+    if (animalsRaw) {
+      const list = animalsRaw.split(/[,،\/]/).map(x => x.trim()).filter(Boolean);
+      const mapped = list.map(x => ANIMAL_MAP[x.toLowerCase()] || ANIMAL_MAP[x]);
+      if (mapped.some(x => !x)) errors.push("الحيوانات: اكتب أبقار، أغنام، إبل، خيول، دواجن، قطط، كلاب");
+      else fields.animals = [...new Set(mapped)];
+    }
+    const putMoney = (key, label) => {
+      const raw = get(key); if (raw === "" || raw === null) return;
+      const n = typeof raw === "number" ? raw : Number(normDigits(raw).replace(/[,\s]/g, "").replace(/ر\.?س/g, ""));
+      if (!Number.isFinite(n) || n < 0 || n > 1000000) errors.push(`${label}: رقم غير صالح بالريال`);
+      else fields[key] = Math.round(n * 100);
+    };
+    putMoney("costHalalas", "سعر الشراء"); putMoney("priceHalalas", "سعر البيع");
+    const putInt = (key, label) => {
+      const raw = get(key); if (raw === "" || raw === null) return;
+      const n = typeof raw === "number" ? raw : Number(normDigits(raw).replace(/[,\s]/g, ""));
+      if (!Number.isInteger(n) || n < 0 || n > 1000000) errors.push(`${label}: يجب أن يكون عددًا صحيحًا غير سالب`);
+      else fields[key] = n;
+    };
+    putInt("quantity", "الكمية"); putInt("reorderPoint", "حد إعادة الطلب");
+    const expRaw = get("expiryDate");
+    if (expRaw !== "" && expRaw !== null) {
+      let date = null;
+      if (typeof expRaw === "number") date = excelSerialToDate(expRaw);
+      else {
+        const t = normDigits(expRaw).trim().replace(/\//g, "-");
+        const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (m) date = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+      }
+      const d = date ? new Date(date + "T00:00:00Z") : null;
+      if (!d || isNaN(d) || d.toISOString().slice(0, 10) !== date)
+        errors.push("تاريخ الانتهاء: استخدم صيغة YYYY-MM-DD");
+      else fields.expiryDate = date;
+    }
+    const putBool = (key, label) => {
+      const raw = get(key); if (raw === "" || raw === null) return;
+      if (typeof raw === "boolean") { fields[key] = raw; return; }
+      const t = normDigits(raw).trim().toLowerCase();
+      if (["نعم", "yes", "true", "1", "✓"].includes(t)) fields[key] = true;
+      else if (["لا", "no", "false", "0"].includes(t)) fields[key] = false;
+      else errors.push(`${label}: اكتب نعم أو لا`);
+    };
+    putBool("featured", "مميز"); putBool("requiresRx", "يتطلب وصفة"); putBool("active", "ظاهر في المتجر");
+    rows.push({ rowNumber: r.rowNumber, fields, errors });
+  }
+  if (rows.length > 500)
+    return { headerError: "الحد الأقصى 500 منتج في الملف الواحد؛ قسّم الملف وحاول مجددًا", rows: [], exampleSkipped };
+  return { headerError: null, rows, exampleSkipped };
+}
+function previewImport(rows, products, mode) {
+  const norm = v => String(v ?? "").trim().toLowerCase();
+  const bySku = new Map(), byBarcode = new Map(), byName = new Map();
+  for (const p of products) {
+    if (p.sku) bySku.set(norm(p.sku), p);
+    if (p.barcode) byBarcode.set(norm(p.barcode), p);
+    byName.set(norm(p.name), p);
+  }
+  const seen = new Map();
+  return rows.map(row => {
+    const errors = [...row.errors], f = row.fields;
+    for (const [kind, val, label] of [["sku", f.sku, "SKU"], ["barcode", f.barcode, "الباركود"], ["name", f.name, "الاسم"]]) {
+      const key = kind + ":" + norm(val);
+      if (val && seen.has(key)) errors.push(`${label} مكرر داخل الملف مع الصف ${seen.get(key)}`);
+      else if (val) seen.set(key, row.rowNumber);
+    }
+    const matches = new Map();
+    if (f.sku && bySku.has(norm(f.sku))) matches.set(bySku.get(norm(f.sku)).id, bySku.get(norm(f.sku)));
+    if (f.barcode && byBarcode.has(norm(f.barcode))) matches.set(byBarcode.get(norm(f.barcode)).id, byBarcode.get(norm(f.barcode)));
+    if (f.name && byName.has(norm(f.name))) matches.set(byName.get(norm(f.name)).id, byName.get(norm(f.name)));
+    if (matches.size > 1) errors.push("الاسم وSKU والباركود يشيرون إلى منتجات مختلفة");
+    const existing = matches.size === 1 ? [...matches.values()][0] : null;
+    if (f.barcode) {
+      const owner = byBarcode.get(norm(f.barcode));
+      if (owner && (!existing || owner.id !== existing.id)) errors.push("هذا الباركود مستخدم لمنتج آخر");
+    }
+    const action = errors.length ? "error" : existing ? (mode === "newOnly" ? "skip" : "update") : "create";
+    return { ...row, errors, action, existingName: existing ? existing.name : null };
+  });
+}
+// IMPORT-END
+
+let importState = null;
+function bindImport() {
+  $("#templateBtn").addEventListener("click", () => {
+    const blob = new Blob([importTemplateXlsx()],
+      { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "قالب-منتجات-الصيدلية.xlsx"; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("#importMode").addEventListener("change", () => { if (importState) renderImportPreview(); });
+  $("#importFile").addEventListener("change", async e => {
+    const file = e.target.files[0]; e.target.value = "";
+    if (!file) return;
+    appError("");
+    if (!/\.xlsx$/i.test(file.name)) { appError("اختر ملف Excel بصيغة .xlsx"); return; }
+    if (file.size > 5 * 1024 * 1024) { appError("الملف كبير جدًا؛ الحد الأقصى 5MB"); return; }
+    $("#importPreview").innerHTML = `<p class="muted">جاري قراءة الملف…</p>`;
+    try {
+      const parsed = sheetToImport(await parseXlsx(await file.arrayBuffer()));
+      importState = { ...parsed, fileName: file.name };
+      renderImportPreview();
+    } catch (err) {
+      importState = null;
+      $("#importPreview").innerHTML = "";
+      appError("تعذر قراءة ملف Excel: " + err.message);
+    }
+  });
+}
+function renderImportPreview() {
+  const box = $("#importPreview");
+  if (!importState) { box.innerHTML = ""; return; }
+  if (importState.headerError) {
+    box.innerHTML = `<p class="error">${esc(importState.headerError)}</p>`; return;
+  }
+  const mode = $("#importMode").value;
+  const items = previewImport(importState.rows, cache.products, mode);
+  importState.items = items;
+  const count = a => items.filter(x => x.action === a).length;
+  const actionAr = { create: "منتج جديد", update: "تحديث موجود", skip: "تخطي (موجود)", error: "خطأ" };
+  const applicable = count("create") + count("update");
+  box.innerHTML = `
+    <p><strong>معاينة «${esc(importState.fileName)}»:</strong>
+    ${items.length} صف — جديد: ${count("create")}، تحديث: ${count("update")}،
+    تخطي: ${count("skip")}، أخطاء: ${count("error")}
+    ${importState.exampleSkipped ? `، وتُخطي صف المثال (${importState.exampleSkipped})` : ""}.
+    لن يُطبق شيء حتى تضغط تأكيد الاستيراد، والصفوف الخاطئة لن تُطبق.</p>
+    <div class="table-wrap"><table><thead><tr><th>الصف</th><th>المنتج</th><th>الإجراء</th><th>ملاحظات</th></tr></thead>
+    <tbody>${items.map(x => `<tr><td>${x.rowNumber}</td><td>${esc(x.fields.name || "—")}</td>
+      <td>${actionAr[x.action]}${x.existingName && x.action !== "create" ? `<br><small class="muted">${esc(x.existingName)}</small>` : ""}</td>
+      <td>${x.errors.length ? `<span class="error">${x.errors.map(esc).join("<br>")}</span>` : "—"}</td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" id="confirmImportBtn" ${applicable ? "" : "disabled"}>تأكيد الاستيراد (${applicable} منتج)</button>
+      <button class="btn ghost" id="cancelImportBtn">إلغاء</button>
+    </div>`;
+  $("#cancelImportBtn").addEventListener("click", () => { importState = null; box.innerHTML = ""; });
+  $("#confirmImportBtn").addEventListener("click", async () => {
+    const rows = items.filter(x => ["create", "update"].includes(x.action))
+      .map(x => ({ rowNumber: x.rowNumber, fields: x.fields }));
+    if (!rows.length) return;
+    const btn = $("#confirmImportBtn"); btn.disabled = true; btn.textContent = "جاري الاستيراد…";
+    try {
+      const r = await api("/api/admin/products/import", { method: "POST", body: { mode, rows } });
+      importState = null;
+      toast(`تم الاستيراد ✅ جديد: ${r.created}، تحديث: ${r.updated}، تخطي: ${r.skipped}`);
+      await reload();
+    } catch (err) {
+      btn.disabled = false; btn.textContent = "تأكيد الاستيراد";
+      appError(err.message);
+    }
+  });
+}
+
 
 function renderReports() {
   const reports = [["inventory", "الجرد الكامل"], ["low", "النواقص والنفاد"], ["expiry", "قرب الانتهاء"],
