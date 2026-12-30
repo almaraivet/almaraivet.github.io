@@ -257,7 +257,7 @@ renderCart();
   const apiBase = String(window.ALMARAIVET_API_BASE || "").replace(/\/+$/, "");
   const sources = [];
   if (apiBase) sources.push(`${apiBase}/api/products`);
-  sources.push(`products.json?t=${Math.floor(Date.now() / 900000)}`);
+  sources.push(`/products.json?t=${Math.floor(Date.now() / 900000)}`);
   const tryNext = i => {
     if (i >= sources.length) return Promise.reject(new Error("no catalog source"));
     return fetch(sources[i], { cache: "no-cache" })
