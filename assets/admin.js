@@ -391,21 +391,110 @@ function renderSuppliers() {
   }));
 }
 
+// XLSX-BEGIN — توليد ملف Excel ‏(.xlsx) محليًا دون مكتبات خارجية
+function parseCsv(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = []; let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false; }
+      else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = ""; rows.push(row); row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.length > 1 || (r[0] !== "" && r[0] != null));
+}
+const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) { // files: [{name, data:Uint8Array}] — ZIP بلا ضغط
+  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255];
+  const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const local = new Uint8Array([0x50,0x4B,3,4, 20,0, 0x00,0x08, 0,0, 0,0,0x21,0,
+      ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), 0,0]);
+    chunks.push(local, name, f.data);
+    central.push(new Uint8Array([0x50,0x4B,1,2, 20,0, 20,0, 0x00,0x08, 0,0, 0,0,0x21,0,
+      ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), 0,0, 0,0, 0,0, 0,0,
+      ...u32(0), ...u32(offset)]), name);
+    offset += local.length + name.length + size;
+  }
+  const centralSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array([0x50,0x4B,5,6, 0,0, 0,0, ...u16(files.length), ...u16(files.length),
+    ...u32(centralSize), ...u32(offset), 0,0]);
+  const all = [...chunks, ...central, end];
+  const out = new Uint8Array(all.reduce((s, c) => s + c.length, 0));
+  let p = 0; for (const c of all) { out.set(c, p); p += c.length; }
+  return out;
+}
+function xmlEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ""); }
+function colName(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26;
+  s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function csvToXlsx(csvText, sheetName) {
+  const rows = parseCsv(csvText);
+  const cols = Math.max(1, ...rows.map(r => r.length));
+  const widths = Array.from({ length: cols }, (_, i) => Math.min(42, Math.max(11,
+    ...rows.map(r => [...String(r[i] ?? "")].length + 2))));
+  const isNum = v => /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v.trim());
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">` + Array.from({ length: cols }, (_, ci) => {
+    const v = String(r[ci] ?? ""), ref = colName(ci) + (ri + 1);
+    if (v === "") return `<c r="${ref}"${ri === 0 ? ' s="1"' : ""}/>`;
+    if (ri > 0 && isNum(v)) return `<c r="${ref}"><v>${v.trim()}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${ri === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+  }).join("") + "</row>").join("");
+  const lastRef = colName(cols - 1) + Math.max(1, rows.length);
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
+<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${body}</sheetData><autoFilter ref="A1:${lastRef}"/></worksheet>`;
+  const enc = new TextEncoder();
+  const part = (name, xml) => ({ name, data: enc.encode(xml) });
+  return zipStore([
+    part("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
+    part("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    part("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(String(sheetName).slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    part("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+    part("xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B7A43"/><bgColor rgb="FF1B7A43"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`),
+    part("xl/worksheets/sheet1.xml", sheet)
+  ]);
+}
+// XLSX-END
+
 function renderReports() {
   const reports = [["inventory", "الجرد الكامل"], ["low", "النواقص والنفاد"], ["expiry", "قرب الانتهاء"],
                    ["orders", "الطلبات والمبيعات"], ["movements", "حركات المخزون"]];
-  $("#tabBody").innerHTML = `<section class="card"><h3>تقارير CSV (تفتح في Excel)</h3>
+  $("#tabBody").innerHTML = `<section class="card"><h3>تقارير Excel</h3>
     <div class="actions">${reports.map(([k, label]) =>
-      `<button class="btn ghost" data-report="${k}">⬇ ${label}</button>`).join("")}</div>
+      `<button class="btn ghost" data-report="${k}">⬇ ${label} (Excel)</button>`).join("")}</div>
     <p class="muted">التقارير خاصة بالإدارة ولا تظهر للعملاء.</p></section>`;
   document.querySelectorAll("[data-report]").forEach(b => b.addEventListener("click", async () => {
     try {
       const r = await fetch(`${API}/api/admin/reports/${b.dataset.report}.csv`,
         { headers: { Authorization: "Bearer " + token } });
       if (!r.ok) throw new Error("تعذر تنزيل التقرير");
-      const blob = await r.blob();
+      const label = reports.find(([k]) => k === b.dataset.report)[1];
+      const xlsx = csvToXlsx(await r.text(), label);
+      const blob = new Blob([xlsx], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = b.dataset.report + ".csv"; a.click();
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `تقرير-${label.replace(/\s+/g, "-")}-${today}.xlsx`; a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) { appError(e.message); }
   }));
