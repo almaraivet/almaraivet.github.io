@@ -1,0 +1,302 @@
+{
+  "products": [
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "camel"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 1,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "Di Sodium Phosphate 100%",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "poultry"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 2,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "NUTRI BIYO",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "poultry"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 3,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "BIOZYME",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "camel",
+        "poultry"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 4,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "NUTRI E VET SEL CON — فيتامين E وسيلينيوم",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "سطل"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep"
+      ],
+      "category": "أدوية بيطرية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 5,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "ORTEXIL",
+      "priceHalalas": 0,
+      "requiresRx": true,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "poultry"
+      ],
+      "category": "أدوية بيطرية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 6,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "ORTIBIOTIC",
+      "priceHalalas": 0,
+      "requiresRx": true,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "horse"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 7,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "LIVERBUST",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 8,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "BENTO CAL",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "horse"
+      ],
+      "category": "أدوية بيطرية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 9,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "W-ATP",
+      "priceHalalas": 0,
+      "requiresRx": true,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "horse"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 10,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "E-SELO",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep"
+      ],
+      "category": "أدوية بيطرية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 11,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "Aliveria",
+      "priceHalalas": 0,
+      "requiresRx": true,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "camel"
+      ],
+      "category": "أعلاف وتغذية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 12,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "D-STOP",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "cattle",
+        "sheep",
+        "camel"
+      ],
+      "category": "أدوية بيطرية",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 13,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "UNI DIA STAT",
+      "priceHalalas": 0,
+      "requiresRx": true,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "horse",
+        "cattle",
+        "sheep"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 14,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "Vita M",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "سطل"
+    },
+    {
+      "animals": [
+        "horse"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": true,
+      "id": 15,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "CALPHORMIN",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "سطل"
+    },
+    {
+      "animals": [
+        "horse"
+      ],
+      "category": "عناية ونظافة",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 16,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "STRIDE",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "علبة"
+    },
+    {
+      "animals": [
+        "horse"
+      ],
+      "category": "عناية ونظافة",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 17,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "HoofPak",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "عبوة"
+    },
+    {
+      "animals": [
+        "horse"
+      ],
+      "category": "فيتامينات ومكملات",
+      "description": "متوفر في صيدلية المراعي الخضراء البيطرية. اسألنا واتساب عن السعر والتوفر والاستخدام المناسب لحيوانك، واستشر الطبيب البيطري قبل الاستخدام.",
+      "featured": false,
+      "id": 18,
+      "imageUrl": null,
+      "inStock": true,
+      "name": "StrongE",
+      "priceHalalas": 0,
+      "requiresRx": false,
+      "unit": "سطل"
+    }
+  ],
+  "syncedFrom": "almaraivet-management-app",
+  "version": 1
+}

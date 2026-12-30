@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>إدارة المخزون | صيدلية المراعي الخضراء البيطرية</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+<header class="top">
+  <img src="assets/logo-emblem.webp" alt="شعار الصيدلية" width="52" height="52">
+  <div><strong>إدارة المخزون</strong><small>صيدلية المراعي الخضراء البيطرية – فرع الهياثم</small></div>
+  <a class="store-link" href="index.html">المتجر ↗</a>
+</header>
+
+<main>
+  <section id="apiSetup" class="card" hidden>
+    <h2>ربط نظام الإدارة</h2>
+    <p>لم يُضبط رابط API بعد في <code>assets/config.js</code>. الصق رابط الـWorker المنشور هنا للتجربة على هذا الجهاز:</p>
+    <form id="apiForm"><input id="apiInput" dir="ltr" placeholder="https://almaraivet-api.example.workers.dev" required>
+    <button class="btn">حفظ واتصال</button></form>
+  </section>
+
+  <section id="authCard" class="card auth" hidden>
+    <img src="assets/logo.webp" alt="شعار صيدلية المراعي الخضراء البيطرية" width="150" height="150">
+    <h2 id="authTitle">دخول الإدارة</h2>
+    <p id="authHint" class="muted"></p>
+    <form id="authForm">
+      <label>اسم المستخدم <input id="authUser" autocomplete="username" required></label>
+      <label>كلمة المرور
+        <span class="pw"><input id="authPass" type="password" autocomplete="current-password" required minlength="8">
+        <button type="button" id="togglePw" aria-label="إظهار كلمة المرور">👁</button></span></label>
+      <label id="setupTokenWrap" hidden>رمز الإعداد <input id="setupToken" autocomplete="off"></label>
+      <p id="authError" class="error" role="alert"></p>
+      <button class="btn btn-block" id="authSubmit">دخول</button>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <nav class="tabs" id="tabs">
+      <button data-tab="dash" class="active">📊 اللوحة</button>
+      <button data-tab="products">📦 المنتجات والمخزون</button>
+      <button data-tab="expiry">⏳ قرب الانتهاء <span id="expiryBadge" class="badge" hidden></span></button>
+      <button data-tab="orders">🧾 الطلبات</button>
+      <button data-tab="suppliers">🚚 الموردون والشراء</button>
+      <button data-tab="reports">📄 التقارير</button>
+      <button data-tab="account">🔐 الحساب</button>
+    </nav>
+    <div class="toolbar"><span id="who" class="muted"></span><button id="refreshBtn" class="btn ghost">تحديث</button><button id="logoutBtn" class="btn danger">تسجيل خروج</button></div>
+    <p id="appError" class="error" role="alert"></p>
+    <div id="tabBody"></div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="assets/config.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
