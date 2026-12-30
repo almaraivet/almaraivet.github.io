@@ -1,27 +1,85 @@
 "use strict";
 const WHATSAPP = "966552891486";
-const CATEGORIES = ["الكل", "فيتامينات ومكملات", "أملاح ومعادن", "دعم وعناية", "منتجات خيول"];
 const DESC = "منتج بيطري متوفر في صيدليتنا بالهياثم. اسأل الطبيب البيطري عن الاستخدام المناسب لحيوانك.";
-const PRODUCTS = [
-  { id: 1,  name: "Di Sodium Phosphate 100%", cat: "أملاح ومعادن", animal: "livestock", icon: "🧂" },
-  { id: 2,  name: "NUTRI BIYO", cat: "فيتامينات ومكملات", animal: "livestock", icon: "🌿" },
-  { id: 3,  name: "BIOZYME", cat: "دعم وعناية", animal: "livestock", icon: "🧬" },
-  { id: 4,  name: "NUTRI E VET SEL CON", cat: "فيتامينات ومكملات", animal: "livestock", icon: "💊" },
-  { id: 5,  name: "ORTEXIL", cat: "دعم وعناية", animal: "livestock", icon: "🩺" },
-  { id: 6,  name: "ORTIBIOTIC", cat: "دعم وعناية", animal: "livestock", icon: "🛡️" },
-  { id: 7,  name: "LIVERBUST", cat: "دعم وعناية", animal: "livestock", icon: "🌱" },
-  { id: 8,  name: "BENTO CAL", cat: "أملاح ومعادن", animal: "livestock", icon: "🦴" },
-  { id: 9,  name: "W-ATP", cat: "دعم وعناية", animal: "livestock", icon: "⚡" },
-  { id: 10, name: "E-SELO", cat: "فيتامينات ومكملات", animal: "livestock", icon: "💊" },
-  { id: 11, name: "Aliveria", cat: "دعم وعناية", animal: "livestock", icon: "🌿" },
-  { id: 12, name: "D-STOP", cat: "دعم وعناية", animal: "livestock", icon: "🩺" },
-  { id: 13, name: "UNI DIA STAT", cat: "دعم وعناية", animal: "livestock", icon: "🧴" },
-  { id: 14, name: "Vita M", cat: "فيتامينات ومكملات", animal: "livestock", icon: "🍃" },
-  { id: 15, name: "CALPHORMIN", cat: "أملاح ومعادن", animal: "livestock", icon: "🦴" },
-  { id: 16, name: "STRIDE", cat: "منتجات خيول", animal: "horses", icon: "🐎" },
-  { id: 17, name: "HoofPak", cat: "منتجات خيول", animal: "horses", icon: "🐴" },
-  { id: 18, name: "StrongE", cat: "منتجات خيول", animal: "horses", icon: "🏇" }
+// Fallback catalog shown only if products.json cannot be loaded.
+const FALLBACK_PRODUCTS = [
+  { id: 1,  name: "Di Sodium Phosphate 100%", category: "أملاح ومعادن", animals: ["cattle","sheep","camel"], icon: "🧂" },
+  { id: 2,  name: "NUTRI BIYO", category: "فيتامينات ومكملات", animals: ["cattle","sheep","poultry"], icon: "🌿" },
+  { id: 3,  name: "BIOZYME", category: "دعم وعناية", animals: ["cattle","sheep","poultry"], icon: "🧬" },
+  { id: 4,  name: "NUTRI E VET SEL CON", category: "فيتامينات ومكملات", animals: ["cattle","sheep","camel","poultry"], icon: "💊" },
+  { id: 5,  name: "ORTEXIL", category: "دعم وعناية", animals: ["cattle","sheep"], icon: "🩺" },
+  { id: 6,  name: "ORTIBIOTIC", category: "دعم وعناية", animals: ["cattle","sheep","poultry"], icon: "🛡️" },
+  { id: 7,  name: "LIVERBUST", category: "دعم وعناية", animals: ["cattle","sheep","horse"], icon: "🌱" },
+  { id: 8,  name: "BENTO CAL", category: "أملاح ومعادن", animals: ["cattle","sheep"], icon: "🦴" },
+  { id: 9,  name: "W-ATP", category: "دعم وعناية", animals: ["cattle","sheep","horse"], icon: "⚡" },
+  { id: 10, name: "E-SELO", category: "فيتامينات ومكملات", animals: ["cattle","sheep","horse"], icon: "💊" },
+  { id: 11, name: "Aliveria", category: "دعم وعناية", animals: ["cattle","sheep"], icon: "🌿" },
+  { id: 12, name: "D-STOP", category: "دعم وعناية", animals: ["cattle","sheep","camel"], icon: "🩺" },
+  { id: 13, name: "UNI DIA STAT", category: "دعم وعناية", animals: ["cattle","sheep","camel"], icon: "🧴" },
+  { id: 14, name: "Vita M", category: "فيتامينات ومكملات", animals: ["horse","cattle","sheep"], icon: "🍃" },
+  { id: 15, name: "CALPHORMIN", category: "أملاح ومعادن", animals: ["horse"], icon: "🦴" },
+  { id: 16, name: "STRIDE", category: "منتجات خيول", animals: ["horse"], icon: "🐎" },
+  { id: 17, name: "HoofPak", category: "منتجات خيول", animals: ["horse"], icon: "🐴" },
+  { id: 18, name: "StrongE", category: "منتجات خيول", animals: ["horse"], icon: "🏇" }
 ];
+
+function iconFor(p) {
+  if (p.icon) return p.icon;
+  const a = p.animals || [];
+  if (a.includes("horse")) return "🐎";
+  if (a.includes("poultry")) return "🐔";
+  if (a.includes("cat") || a.includes("dog") || a.includes("pets")) return "🐾";
+  if ((p.category || "").includes("فيتامين")) return "💊";
+  if ((p.category || "").includes("أدوية")) return "🩺";
+  if ((p.category || "").includes("أعلاف")) return "🌾";
+  if ((p.category || "").includes("عناية")) return "🧴";
+  return "🌿";
+}
+function normalize(p) {
+  return {
+    id: Number(p.id),
+    name: String(p.name || ""),
+    category: String(p.category || p.cat || "منتجات بيطرية"),
+    animals: Array.isArray(p.animals) ? p.animals.map(String) : [],
+    description: String(p.description || DESC),
+    priceHalalas: Math.max(0, Number(p.priceHalalas) || 0),
+    unit: String(p.unit || ""),
+    featured: !!p.featured,
+    inStock: p.inStock !== false,
+    requiresRx: !!p.requiresRx,
+    imageUrl: p.imageUrl ? String(p.imageUrl) : null,
+    icon: iconFor(p)
+  };
+}
+let PRODUCTS = FALLBACK_PRODUCTS.map(normalize);
+let CATEGORIES = ["الكل"];
+
+function refreshCategories() {
+  const seen = [];
+  PRODUCTS.forEach(p => { if (p.category && !seen.includes(p.category)) seen.push(p.category); });
+  CATEGORIES = ["الكل", ...seen];
+  if (!CATEGORIES.includes(activeCategory)) activeCategory = "الكل";
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function priceText(p) {
+  if (!p.priceHalalas) return "السعر عند الطلب";
+  const riyals = p.priceHalalas / 100;
+  const num = Number.isInteger(riyals) ? String(riyals) : riyals.toFixed(2).replace(/0$/, "");
+  return `${num} ر.س${p.unit ? " / " + p.unit : ""}`;
+}
+function animalGroups(p) {
+  const groups = new Set();
+  (p.animals || []).forEach(a => {
+    if (["cattle","sheep","goat","goats","camel","livestock"].includes(a)) groups.add("livestock");
+    else if (["horse","horses"].includes(a)) groups.add("horses");
+    else if (a === "poultry") groups.add("poultry");
+    else if (["cat","dog","pets","pet"].includes(a)) groups.add("pets");
+    else groups.add(a);
+  });
+  return groups;
+}
 
 let activeCategory = "الكل";
 let cart = {};
@@ -51,7 +109,7 @@ function showToast(msg) {
 
 function renderChips() {
   chipsWrap.innerHTML = CATEGORIES.map(c =>
-    `<button type="button" class="chip${c === activeCategory ? " active" : ""}" data-cat="${c}">${c}</button>`
+    `<button type="button" class="chip${c === activeCategory ? " active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`
   ).join("");
   chipsWrap.querySelectorAll(".chip").forEach(btn => {
     btn.addEventListener("click", () => { activeCategory = btn.dataset.cat; renderChips(); renderProducts(); });
@@ -62,9 +120,9 @@ function filteredProducts() {
   const q = searchInput.value.trim().toLowerCase();
   const animal = animalFilter.value;
   return PRODUCTS.filter(p =>
-    (activeCategory === "الكل" || p.cat === activeCategory) &&
-    (animal === "all" || p.animal === animal) &&
-    (!q || p.name.toLowerCase().includes(q) || p.cat.includes(q))
+    (activeCategory === "الكل" || p.category === activeCategory) &&
+    (animal === "all" || animalGroups(p).has(animal)) &&
+    (!q || p.name.toLowerCase().includes(q) || p.category.includes(q) || p.description.includes(q))
   );
 }
 
@@ -74,12 +132,15 @@ function renderProducts() {
   emptyState.hidden = list.length > 0;
   grid.innerHTML = list.map(p => `
     <article class="product">
-      <div class="p-icon" aria-hidden="true">${p.icon}</div>
-      <span class="p-cat">${p.cat}</span>
-      <h3>${p.name}</h3>
-      <p>${DESC}</p>
-      <div class="p-row"><span class="p-price">السعر عند الطلب</span><span class="p-stock">متوفر</span></div>
-      <button type="button" class="add-btn" data-add="${p.id}">أضف إلى السلة 🛒</button>
+      ${p.imageUrl
+        ? `<img class="p-img" src="${esc(p.imageUrl)}" alt="${esc(p.name)}" loading="lazy">`
+        : `<div class="p-icon" aria-hidden="true">${esc(p.icon)}</div>`}
+      <span class="p-cat">${esc(p.category)}</span>
+      <h3>${esc(p.name)}</h3>
+      <p>${esc(p.description)}</p>
+      ${p.requiresRx ? `<span class="p-rx">يتطلب استشارة/وصفة بيطرية</span>` : ""}
+      <div class="p-row"><span class="p-price">${esc(priceText(p))}</span><span class="p-stock${p.inStock ? "" : " out"}">${p.inStock ? "متوفر" : "غير متوفر"}</span></div>
+      <button type="button" class="add-btn" data-add="${p.id}"${p.inStock ? "" : " disabled"}>${p.inStock ? "أضف إلى السلة 🛒" : "غير متوفر حاليًا"}</button>
     </article>`).join("");
   grid.querySelectorAll("[data-add]").forEach(btn => {
     btn.addEventListener("click", () => addToCart(Number(btn.dataset.add)));
@@ -95,10 +156,11 @@ function cartEntries() {
     .filter(e => e.product && e.qty > 0);
 }
 function addToCart(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p || !p.inStock) return;
   cart[id] = (cart[id] || 0) + 1;
   saveCart(); renderCart();
-  const p = PRODUCTS.find(x => x.id === id);
-  showToast(`أُضيف ${p ? p.name : "المنتج"} إلى السلة ✅`);
+  showToast(`أُضيف ${p.name} إلى السلة ✅`);
 }
 function setQty(id, qty) {
   if (qty <= 0) delete cart[id]; else cart[id] = qty;
@@ -111,10 +173,12 @@ function renderCart() {
   checkoutForm.hidden = entries.length === 0;
   cartItemsEl.innerHTML = entries.map(({ product: p, qty }) => `
     <div class="cart-item">
-      <div class="p-icon" aria-hidden="true">${p.icon}</div>
+      ${p.imageUrl
+        ? `<img class="p-img" src="${esc(p.imageUrl)}" alt="${esc(p.name)}">`
+        : `<div class="p-icon" aria-hidden="true">${esc(p.icon)}</div>`}
       <div>
-        <h4>${p.name}</h4>
-        <span class="muted">السعر عند الطلب</span><br>
+        <h4>${esc(p.name)}</h4>
+        <span class="muted">${esc(priceText(p))}${p.inStock ? "" : " — غير متوفر حاليًا"}</span><br>
         <button type="button" class="remove-btn" data-remove="${p.id}">حذف</button>
       </div>
       <div class="qty">
@@ -156,7 +220,8 @@ checkoutForm.addEventListener("submit", e => {
   const lines = [
     "السلام عليكم، أرغب في طلب من صيدلية المراعي الخضراء البيطرية – فرع الهياثم:",
     "",
-    ...entries.map(({ product: p, qty }, i) => `${i + 1}. ${p.name} × ${qty}`),
+    ...entries.map(({ product: p, qty }, i) =>
+      `${i + 1}. ${p.name} × ${qty}${p.priceHalalas ? " — " + priceText(p) : ""}`),
     "",
     `الاسم: ${data.get("name")}`,
     `الجوال: ${data.get("phone")}`,
@@ -165,10 +230,50 @@ checkoutForm.addEventListener("submit", e => {
   const notes = String(data.get("notes") || "").trim();
   if (notes) lines.push(`العنوان/ملاحظات: ${notes}`);
   lines.push("", "أرجو تأكيد التوفر والسعر. شكرًا لكم.");
+  // Save the order in the pharmacy system too (best effort; WhatsApp still opens).
+  const apiBase = String(window.ALMARAIVET_API_BASE || "").replace(/\/+$/, "");
+  if (apiBase) {
+    fetch(`${apiBase}/api/orders`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: data.get("name"), phone: data.get("phone"),
+        method: data.get("method"), notes,
+        items: entries.map(({ product: p, qty }) => ({ productId: p.id, qty }))
+      })
+    }).catch(() => {});
+  }
   window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener");
   showToast("يُفتح واتساب لإرسال طلبك 💬");
 });
 
+refreshCategories();
 renderChips();
 renderProducts();
 renderCart();
+
+// Live catalog from the pharmacy Cloudflare API (instant updates from admin).
+// Falls back to products.json, then to the embedded catalog, if the API is unreachable.
+(function loadLiveProducts() {
+  const apiBase = String(window.ALMARAIVET_API_BASE || "").replace(/\/+$/, "");
+  const sources = [];
+  if (apiBase) sources.push(`${apiBase}/api/products`);
+  sources.push(`products.json?t=${Math.floor(Date.now() / 900000)}`);
+  const tryNext = i => {
+    if (i >= sources.length) return Promise.reject(new Error("no catalog source"));
+    return fetch(sources[i], { cache: "no-cache" })
+      .then(r => { if (!r.ok) throw new Error(sources[i] + " " + r.status); return r.json(); })
+      .catch(() => tryNext(i + 1));
+  };
+  tryNext(0)
+    .then(data => {
+      const list = Array.isArray(data) ? data : data.products;
+      if (!Array.isArray(list) || !list.length) return;
+      PRODUCTS = list.map(normalize).filter(p => p.id && p.name);
+      if (!PRODUCTS.length) { PRODUCTS = FALLBACK_PRODUCTS.map(normalize); return; }
+      refreshCategories();
+      renderChips();
+      renderProducts();
+      renderCart();
+    })
+    .catch(() => { /* keep fallback catalog */ });
+})();
