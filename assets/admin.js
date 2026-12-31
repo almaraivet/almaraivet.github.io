@@ -45,7 +45,17 @@ function showAuth() {
     ? "أول مرة: اختر اسم مستخدم وكلمة مرور للدكتور. لا تشاركهما مع أحد."
     : "أدخل اسم المستخدم وكلمة المرور.";
   $("#authSubmit").textContent = setupNeeded ? "إنشاء الحساب والدخول" : "دخول";
-  $("#setupTokenWrap").hidden = !(setupNeeded && setupTokenRequired);
+  // حقل رمز الإعداد لا يوجد في الصفحة أصلًا؛ يُنشأ فقط عند إنشاء أول حساب إن طُلب.
+  const oldWrap = $("#setupTokenWrap"); if (oldWrap) oldWrap.remove();
+  if (setupNeeded && setupTokenRequired) {
+    const wrap = document.createElement("label");
+    wrap.id = "setupTokenWrap";
+    wrap.textContent = "رمز الإعداد ";
+    const inp = document.createElement("input");
+    inp.id = "setupToken"; inp.autocomplete = "off"; inp.required = true;
+    wrap.appendChild(inp);
+    $("#authError").before(wrap);
+  }
   $("#authPass").autocomplete = setupNeeded ? "new-password" : "current-password";
 }
 function showApp() {
@@ -81,7 +91,7 @@ $("#togglePw").addEventListener("click", () => {
 $("#authForm").addEventListener("submit", async e => {
   e.preventDefault(); $("#authError").textContent = "";
   const body = { username: $("#authUser").value.trim(), password: $("#authPass").value };
-  if (setupNeeded && setupTokenRequired) body.setupToken = $("#setupToken").value.trim();
+  if (setupNeeded && setupTokenRequired) body.setupToken = ($("#setupToken")?.value || "").trim();
   try {
     const r = await api(setupNeeded ? "/api/admin/setup" : "/api/admin/login", { method: "POST", body });
     token = r.token; sessionStorage.setItem("almaraivet-admin-token", token);
