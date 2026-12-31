@@ -197,3 +197,73 @@ html.fx-on .reveal.in{opacity:1;transform:none}
   @keyframes logoFloatMobile{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 }
 @media(max-width:759px){.hero{perspective:none}.hero-card{transform-style:flat}}
+
+/* ===== لمسة 3D أوضح (خصوصًا على الموبايل) ===== */
+.hero{position:relative;background:linear-gradient(180deg,#dff3e5,#f2faf4 55%,#fff)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px);z-index:0}
+.hero::before{width:340px;height:340px;top:-120px;inset-inline-start:-110px;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.95),rgba(18,161,80,.35) 55%,rgba(18,161,80,0) 72%);animation:orbFloat 7s ease-in-out infinite}
+.hero::after{width:260px;height:260px;bottom:6%;inset-inline-end:-90px;background:radial-gradient(circle at 35% 35%,rgba(255,244,196,.95),rgba(201,162,39,.38) 55%,rgba(201,162,39,0) 72%);animation:orbFloat 9s ease-in-out infinite reverse}
+@keyframes orbFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-22px) scale(1.07)}}
+.hero-media{position:relative;z-index:1;overflow:hidden}
+.hero-media img{transform:translateY(var(--hero-shift,0px)) scale(1.09);will-change:transform}
+.hero-media::after{content:"";position:absolute;inset:auto 0 0;height:46%;background:linear-gradient(180deg,transparent,rgba(4,61,30,.42));pointer-events:none}
+.hero-card{z-index:2;border:1px solid rgba(10,122,60,.22);border-top:7px solid var(--green-700);
+  background:linear-gradient(165deg,#ffffff 55%,#eef9f1);
+  box-shadow:0 34px 64px rgba(4,61,30,.30),0 10px 0 rgba(10,122,60,.14),inset 0 1px 0 #fff}
+.hero-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.75) 48%,transparent 62%);
+  background-size:260% 100%;background-position:130% 0;animation:cardShine 5.5s ease-in-out infinite}
+@keyframes cardShine{0%,55%{background-position:130% 0}85%,100%{background-position:-60% 0}}
+.hero-logo{filter:drop-shadow(0 24px 24px rgba(4,61,30,.38))}
+.hero-card h1{text-shadow:0 3px 0 rgba(10,122,60,.16),0 12px 24px rgba(4,61,30,.16)}
+.btn{box-shadow:0 7px 0 rgba(4,61,30,.42),0 18px 30px rgba(4,61,30,.24)}
+.btn:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 10px 0 rgba(4,61,30,.42),0 24px 36px rgba(4,61,30,.26)}
+.btn:active{transform:translateY(4px) scale(.99);box-shadow:0 2px 0 rgba(4,61,30,.42),0 8px 14px rgba(4,61,30,.2)}
+.section-head h2,.two-col h2{text-shadow:0 3px 0 rgba(10,122,60,.14)}
+.product,.card,.trust div,.contact-card,.faq details{position:relative;border:1px solid rgba(10,122,60,.20);
+  background:linear-gradient(170deg,#fff 60%,#f0f9f3);
+  box-shadow:0 16px 32px rgba(4,61,30,.16),0 5px 0 rgba(10,122,60,.13)}
+.product{overflow:hidden}
+.product::before{content:"";position:absolute;top:0;inset-inline:0;height:6px;background:linear-gradient(90deg,var(--green-800),var(--green-600),var(--gold))}
+.product::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);
+  background-size:260% 100%;background-position:135% 0;transition:background-position .9s ease}
+.product.in::after,.product:hover::after{background-position:-70% 0}
+.product .p-icon,.product .p-img{width:66px;height:66px;border-radius:19px;
+  background:linear-gradient(150deg,#e9f7ee,#bfe8cd);
+  box-shadow:0 12px 20px rgba(4,61,30,.24),inset 0 2px 0 #fff,inset 0 -5px 0 rgba(10,122,60,.18)}
+.add-btn{box-shadow:0 6px 0 rgba(4,61,30,.42),0 14px 22px rgba(4,61,30,.22)}
+.add-btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 rgba(4,61,30,.42)}
+.gallery figure{box-shadow:0 20px 38px rgba(4,61,30,.24),0 6px 0 rgba(10,122,60,.14)}
+html.fx-on .reveal{opacity:0;transform:translateY(52px) rotateX(17deg) scale(.93);
+  transition:transform .85s cubic-bezier(.16,.84,.3,1.18),opacity .55s ease,box-shadow .4s ease}
+html.fx-on .reveal.in{opacity:1;transform:translateY(0) rotateX(0) scale(1)}
+@media(min-width:760px){
+  .product:hover,.card:hover,.contact-card:hover{transform:translateY(-10px) rotateX(4deg) rotateY(-2deg) scale(1.015);
+    box-shadow:0 34px 54px rgba(4,61,30,.28),0 9px 0 rgba(10,122,60,.16)}
+  .trust div:hover{transform:translateY(-7px) rotateX(7deg);box-shadow:0 26px 40px rgba(4,61,30,.22)}
+  .gallery figure:hover{transform:translateY(-8px) rotate(-1.2deg) scale(1.02)}
+}
+@media(max-width:759px){
+  .hero{perspective:900px}
+  .hero-card{transform-style:preserve-3d;margin-inline:14px;
+    transform:perspective(900px) rotateX(var(--scroll-rx,0deg)) translateY(var(--scroll-lift,0px))}
+  .hero-card h1{transform:translateZ(30px)}
+  .hero-branch,.hero-manager,.hero-rating{transform:translateZ(22px)}
+  .hero-text{transform:translateZ(14px)}
+  .hero-cta{transform:translateZ(36px)}
+  .hero-logo{transform:translateZ(52px);animation:logoFloatMobile 4.2s ease-in-out infinite}
+  @keyframes logoFloatMobile{0%,100%{transform:translateZ(52px) translateY(0) rotate(-1.5deg) scale(1)}
+    50%{transform:translateZ(52px) translateY(-14px) rotate(1.5deg) scale(1.045)}}
+  html.fx-on .products .product.reveal.in:nth-child(odd){transform:rotate(-.8deg)}
+  html.fx-on .products .product.reveal.in:nth-child(even){transform:rotate(.8deg) translateY(8px)}
+  .product:active,.card:active,.trust div:active{transform:translateY(3px) scale(.985);
+    box-shadow:0 8px 18px rgba(4,61,30,.2),0 2px 0 rgba(10,122,60,.16)}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero::before,.hero::after,.hero-card::before{animation:none}
+  .hero-media img{transform:none}
+  .hero-card{transform:none}
+  html.fx-on .reveal,html.fx-on .reveal.in{opacity:1;transform:none;transition:none}
+}
+html,body{overflow-x:clip}
