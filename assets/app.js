@@ -277,3 +277,56 @@ renderCart();
     })
     .catch(() => { /* keep fallback catalog */ });
 })();
+
+/* ===== لمسة 3D خفيفة: ميلان بطاقة الواجهة + ظهور تدريجي ===== */
+(function initFx() {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+  document.documentElement.classList.add("fx-on");
+
+  // ظهور تدريجي للبطاقات والأقسام عند التمرير
+  const io = ("IntersectionObserver" in window) ? new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -4% 0px" }) : null;
+  function watchReveal(scope) {
+    (scope || document).querySelectorAll(
+      ".product,.card,.trust div,.gallery figure,.contact-card,.faq details,.section-head,.medical-note"
+    ).forEach((el, i) => {
+      if (el.classList.contains("reveal")) return;
+      el.classList.add("reveal");
+      el.style.transitionDelay = Math.min(i % 8, 7) * 55 + "ms";
+      if (io) io.observe(el); else el.classList.add("in");
+    });
+  }
+  watchReveal(document);
+  // منتجات جديدة بعد البحث/التصفية/التحميل الحي
+  if (grid && "MutationObserver" in window) {
+    new MutationObserver(() => watchReveal(grid)).observe(grid, { childList: true });
+  }
+
+  // ميلان 3D لبطاقة الواجهة مع المؤشر (شاشات كبيرة ومؤشر دقيق فقط)
+  const heroCard = document.querySelector(".hero-card");
+  const fine = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+  if (!heroCard || !fine || window.innerWidth < 760) return;
+  let raf = 0;
+  heroCard.addEventListener("pointermove", e => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const r = heroCard.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      heroCard.classList.add("tilting");
+      heroCard.style.transform =
+        `perspective(1100px) rotateY(${((x - .5) * 7).toFixed(2)}deg) rotateX(${((.5 - y) * 6).toFixed(2)}deg) translateY(-4px)`;
+      heroCard.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+      heroCard.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    });
+  });
+  heroCard.addEventListener("pointerleave", () => {
+    heroCard.classList.remove("tilting");
+    heroCard.style.transform = "";
+  });
+})();
