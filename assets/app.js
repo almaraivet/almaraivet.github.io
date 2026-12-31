@@ -254,7 +254,6 @@ renderCart();
 // Live catalog from the pharmacy Cloudflare API (instant updates from admin).
 // Falls back to products.json, then to the embedded catalog, if the API is unreachable.
 (function loadLiveProducts() {
-  if (typeof fetch !== "function") return;
   const apiBase = String(window.ALMARAIVET_API_BASE || "").replace(/\/+$/, "");
   const sources = [];
   if (apiBase) sources.push(`${apiBase}/api/products`);
@@ -279,89 +278,3 @@ renderCart();
     .catch(() => { /* keep fallback catalog */ });
 })();
 
-/* ===== لمسة 3D خفيفة: ميلان بطاقة الواجهة + ظهور تدريجي ===== */
-(function initFx() {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) return;
-  document.documentElement.classList.add("fx-on");
-
-  // ظهور تدريجي للبطاقات والأقسام عند التمرير
-  const io = ("IntersectionObserver" in window) ? new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-    });
-  }, { threshold: 0.12, rootMargin: "0px 0px -4% 0px" }) : null;
-  function watchReveal(scope) {
-    (scope || document).querySelectorAll(
-      ".product,.card,.trust div,.gallery figure,.contact-card,.faq details,.section-head,.medical-note"
-    ).forEach((el, i) => {
-      if (el.classList.contains("reveal")) return;
-      el.classList.add("reveal");
-      el.style.transitionDelay = Math.min(i % 8, 7) * 55 + "ms";
-      if (io) io.observe(el); else el.classList.add("in");
-    });
-  }
-  watchReveal(document);
-  // منتجات جديدة بعد البحث/التصفية/التحميل الحي
-  if (grid && "MutationObserver" in window) {
-    new MutationObserver(() => watchReveal(grid)).observe(grid, { childList: true });
-  }
-
-  // بارالاكس واضح مع التمرير: الصورة أبطأ، والبطاقة تميل وترتفع (خصوصًا على الموبايل)
-  const hero = document.querySelector(".hero");
-  const heroCard = document.querySelector(".hero-card");
-  let scrollRaf = 0;
-  function onScrollFx() {
-    if (scrollRaf) return;
-    scrollRaf = requestAnimationFrame(() => {
-      scrollRaf = 0;
-      const y = Math.min(window.scrollY, 700);
-      if (hero) hero.style.setProperty("--hero-shift", (y * 0.22).toFixed(1) + "px");
-      if (heroCard && window.innerWidth < 760) {
-        const p = Math.min(y / 420, 1);
-        heroCard.style.setProperty("--scroll-rx", (p * 7).toFixed(2) + "deg");
-        heroCard.style.setProperty("--scroll-lift", (-p * 16).toFixed(1) + "px");
-      }
-    });
-  }
-  window.addEventListener("scroll", onScrollFx, { passive: true });
-  onScrollFx();
-
-  // ميلان 3D أوضح لبطاقة الواجهة مع المؤشر (كمبيوتر)
-  const fine = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
-  if (!heroCard || !fine || window.innerWidth < 760) return;
-  let raf = 0;
-  heroCard.addEventListener("pointermove", e => {
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      const r = heroCard.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const y = (e.clientY - r.top) / r.height;
-      heroCard.classList.add("tilting");
-      heroCard.style.transform =
-        `perspective(1000px) rotateY(${((x - .5) * 13).toFixed(2)}deg) rotateX(${((.5 - y) * 11).toFixed(2)}deg) translateY(-8px) scale(1.01)`;
-      heroCard.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-      heroCard.style.setProperty("--my", (y * 100).toFixed(1) + "%");
-    });
-  });
-  heroCard.addEventListener("pointerleave", () => {
-    heroCard.classList.remove("tilting");
-    heroCard.style.transform = "";
-  });
-
-  // ميلان بطاقات المنتجات والخدمات مع المؤشر (كمبيوتر)
-  document.addEventListener("pointermove", e => {
-    const card = e.target.closest && e.target.closest(".product,.card");
-    document.querySelectorAll(".product.tilting,.card.tilting").forEach(el => {
-      if (el !== card) { el.classList.remove("tilting"); el.style.transform = ""; }
-    });
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    card.classList.add("tilting");
-    card.style.transform =
-      `perspective(800px) rotateY(${((x - .5) * 11).toFixed(2)}deg) rotateX(${((.5 - y) * 10).toFixed(2)}deg) translateY(-9px) scale(1.02)`;
-  }, { passive: true });
-})();
