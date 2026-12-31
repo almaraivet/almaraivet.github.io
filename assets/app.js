@@ -277,4 +277,3 @@ renderCart();
     })
     .catch(() => { /* keep fallback catalog */ });
 })();
-
